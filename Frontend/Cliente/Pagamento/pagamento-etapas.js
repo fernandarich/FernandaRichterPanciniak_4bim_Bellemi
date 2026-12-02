@@ -54,6 +54,7 @@
         body: JSON.stringify({
           idFormaPagamento: etapa.formaId,
           idFrete: etapa.freteId,
+          codigoCupom: etapa.codigoCupom || null,
           itens: carrinho.map(item => ({
             id: Number(item.id),
             quantidade: Number(item.qtd)
@@ -113,6 +114,7 @@
           body: JSON.stringify({
             idFrete: Number(etapa.freteId),
             idFormaPagamento: Number(etapa.formaId),
+            codigoCupom: etapa.codigoCupom || null,
             itens: carrinho.map(item => ({ id: Number(item.id), quantidade: Number(item.qtd) }))
           })
         });

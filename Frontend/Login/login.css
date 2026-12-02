@@ -159,6 +159,43 @@ body::before {
   border-radius: .75rem;
 }
 
+.link-senha {
+  width: fit-content;
+  padding: .2rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--amora);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.link-senha:hover {
+  color: var(--amora-escura);
+}
+
+.recuperacao-senha {
+  display: grid;
+  gap: .55rem;
+}
+
+.recuperacao-senha h2 {
+  margin: 0;
+  color: var(--ameixa);
+  font: 600 1.8rem/1.1 var(--display);
+}
+
+.recuperacao-senha > p {
+  margin: 0 0 .35rem;
+  color: var(--suave);
+}
+
+.recuperacao-senha form {
+  display: grid;
+  gap: .35rem;
+}
+
 .escolha-perfil {
   display: grid;
   gap: .7rem;

@@ -1,5 +1,6 @@
 const pool = require('../../db');
 const QRCode = require('qrcode');
+const { buscarCupomValido, calcularDescontoCentavos } = require('./cupomService');
 
 function erroHttp(status, mensagem) {
     const erro = new Error(mensagem);
@@ -71,7 +72,7 @@ function criarPayloadPix(valorCentavos) {
 
 async function gerarQrCode(req, res) {
     const corpo = req.body && typeof req.body === 'object' ? req.body : {};
-    const { itens, idFrete, idFormaPagamento } = corpo;
+    const { itens, idFrete, idFormaPagamento, codigoCupom } = corpo;
     if (
         !Array.isArray(itens) ||
         itens.length === 0 ||
@@ -93,7 +94,7 @@ async function gerarQrCode(req, res) {
     }
 
     try {
-        const [fretes, formas, produtos] = await Promise.all([
+        const [fretes, formas, produtos, cupom] = await Promise.all([
             pool.query('SELECT valor_frete FROM frete_estado WHERE id_frete = $1', [idFrete]),
             pool.query('SELECT forma_pag FROM forma_pagamento WHERE id_formapag = $1', [idFormaPagamento]),
             pool.query(
@@ -101,7 +102,8 @@ async function gerarQrCode(req, res) {
                  FROM produto
                  WHERE id_produto = ANY($1::integer[])`,
                 [itens.map(item => item.id)]
-            )
+            ),
+            buscarCupomValido(pool, codigoCupom)
         ]);
 
         if (!fretes.rows.length) throw erroHttp(400, 'O estado de entrega selecionado não é válido.');
@@ -117,10 +119,13 @@ async function gerarQrCode(req, res) {
             Number(produto.id),
             Math.round(Number(produto.preco) * 100)
         ]));
-        const totalCentavos = itens.reduce(
+        const subtotalCentavos = itens.reduce(
             (total, item) => total + produtosPorId.get(item.id) * item.quantidade,
-            Math.round(Number(fretes.rows[0].valor_frete) * 100)
+            0
         );
+        const descontoCentavos = calcularDescontoCentavos(subtotalCentavos, cupom);
+        const totalCentavos = subtotalCentavos - descontoCentavos +
+            Math.round(Number(fretes.rows[0].valor_frete) * 100);
         if (!Number.isSafeInteger(totalCentavos) || totalCentavos <= 0) {
             throw erroHttp(400, 'Não foi possível calcular o total do pedido.');
         }
@@ -134,7 +139,8 @@ async function gerarQrCode(req, res) {
         res.json({
             qrCode: imagem,
             pixCopiaECola,
-            total: totalCentavos / 100
+            total: totalCentavos / 100,
+            desconto: descontoCentavos / 100
         });
     } catch (erro) {
         if (erro.status) return res.status(erro.status).json({ erro: erro.message });

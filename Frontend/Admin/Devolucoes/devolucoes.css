@@ -140,6 +140,31 @@ main {
   overflow-x: auto;
   border-radius: 12px;
   border: 1px solid var(--borda-suave);
+  scrollbar-color: #d98aa4 #f9ebee;
+  scrollbar-width: thin;
+}
+
+.table-container::-webkit-scrollbar {
+  height: 10px;
+}
+
+.table-container::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: #f9ebee;
+}
+
+.table-container::-webkit-scrollbar-thumb {
+  border: 2px solid #f9ebee;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d98aa4, #a9bfa6);
+}
+
+.table-container::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(90deg, #c96e8d, #8fa889);
+}
+
+.table-container::-webkit-scrollbar-button {
+  display: none;
 }
 
 table {

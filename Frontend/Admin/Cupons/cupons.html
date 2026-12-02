@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cadastro de Cupons | Bellemi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="cupons.css">
+  <link rel="stylesheet" href="../Admin.css">
+  <script src="cupons.js" defer></script>
+</head>
+<body>
+  <header class="cabecalho">
+    <div>
+      <a class="voltar-painel" href="../Menu/menu.html">← Painel administrativo</a>
+      <h1>Cadastro de Cupons</h1>
+      <p>Crie e acompanhe os cupons de desconto da Bellemi.</p>
+    </div>
+  </header>
+
+  <main class="cupons-container">
+    <p id="mensagem" class="mensagem" role="status" aria-live="polite" hidden></p>
+
+    <section class="painel-cupom" aria-labelledby="tituloCadastro">
+      <div class="titulo-secao">
+        <div>
+          <h2 id="tituloCadastro">Criar um cupom</h2>
+          <p>Escolha o código, o desconto e o período em que poderá ser usado.</p>
+        </div>
+      </div>
+      <form id="formCupom">
+        <div class="campo-cupom">
+          <label for="codigo">Código do cupom</label>
+          <input id="codigo" name="codigo" type="text" minlength="3" maxlength="40" pattern="[A-Za-z0-9_-]{3,40}" placeholder="EX: BELLEMI10" autocomplete="off" required>
+          <small>Use letras, números, hífen ou sublinhado.</small>
+        </div>
+        <div class="campo-cupom">
+          <label for="percentual">Desconto</label>
+          <div class="entrada-percentual">
+            <input id="percentual" name="percentual" type="number" min="0.01" max="100" step="0.01" placeholder="10" required>
+            <span aria-hidden="true">%</span>
+          </div>
+          <small>De 0,01% até 100%.</small>
+        </div>
+
+        <div class="datas-cupom">
+          <label for="dataInicio">Válido a partir de
+            <input id="dataInicio" name="dataInicio" type="date" required>
+          </label>
+          <label for="dataFim">Vencimento <span>(opcional)</span>
+            <input id="dataFim" name="dataFim" type="date">
+          </label>
+        </div>
+
+        <label class="opcao-ativo"><input id="ativo" name="ativo" type="checkbox" checked><span>Ativar cupom ao cadastrar</span></label>
+        <button id="salvar" class="botao-principal" type="submit">Cadastrar cupom</button>
+      </form>
+    </section>
+
+    <section class="painel-cupom painel-lista" aria-labelledby="tituloLista">
+      <div class="titulo-secao">
+        <div>
+          <h2 id="tituloLista">Cupons cadastrados</h2>
+          <p>Você pode ativar ou desativar cada cupom.</p>
+        </div>
+        <button id="atualizar" class="botao-secundario" type="button">Atualizar lista</button>
+      </div>
+      <div class="tabela-scroll">
+        <table>
+          <thead><tr><th>Código</th><th>Desconto</th><th>Validade</th><th>Situação</th><th>Ação</th></tr></thead>
+          <tbody id="listaCupons"><tr><td colspan="5">Carregando cupons...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <footer class="rodape">Bellemi · Painel administrativo</footer>
+</body>
+</html>

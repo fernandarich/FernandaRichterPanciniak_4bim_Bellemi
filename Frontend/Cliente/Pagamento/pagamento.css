@@ -350,3 +350,15 @@ fieldset {
     padding: 1.1rem;
   }
 }
+
+.linha-resumo { display: flex; justify-content: space-between; gap: 1rem; padding-top: .5rem; color: var(--suave); font-size: .9rem; }
+.linha-resumo strong { color: var(--tinta); font-weight: 500; }
+.linha-desconto strong { color: #447248; }
+.linha-desconto[hidden] { display: none; }
+.campo-cupom { display: grid; gap: .35rem; margin: .2rem 0 .8rem; color: var(--ameixa); font-size: .9rem; }
+.campo-cupom-acoes { display: flex; gap: .55rem; }
+.campo-cupom-acoes input { flex: 1; min-width: 0; min-height: 2.7rem; padding: .55rem .75rem; border: 1px solid rgba(176,58,102,.28); border-radius: .65rem; font: inherit; text-transform: uppercase; }
+.campo-cupom-acoes .botao { min-height: 2.7rem; padding: .5rem 1rem; }
+.mensagem-cupom { min-height: 1.1rem; margin: 0; color: var(--suave); font-size: .82rem; }
+.mensagem-cupom.sucesso { color: #447248; }
+.mensagem-cupom.erro { color: #a12c4d; }

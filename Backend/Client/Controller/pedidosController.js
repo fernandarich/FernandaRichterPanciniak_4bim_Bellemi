@@ -1,4 +1,5 @@
 const pool = require('../../db');
+const { normalizarCodigoCupom, buscarCupomValido, calcularDescontoCentavos } = require('./cupomService');
 
 async function listarFretes(req, res) {
     try {
@@ -16,6 +17,139 @@ async function listarFretes(req, res) {
     } catch (erro) {
         console.error('Erro ao listar opções de frete:', erro);
         res.status(500).json({ erro: 'Não foi possível carregar os estados de entrega.' });
+    }
+}
+
+async function validarCupom(req, res) {
+    const corpo = req.body && typeof req.body === 'object' ? req.body : {};
+    const { codigoCupom, itens } = corpo;
+    if (!Array.isArray(itens) || !itens.length || itens.length > 100 ||
+        itens.some(item => !item || !Number.isInteger(item.id) || item.id <= 0 ||
+            !Number.isInteger(item.quantidade) || item.quantidade <= 0) ||
+        new Set(itens.map(item => item.id)).size !== itens.length) {
+        return res.status(400).json({ erro: 'Os itens do carrinho são inválidos.' });
+    }
+
+    try {
+        const codigo = normalizarCodigoCupom(codigoCupom);
+        if (!codigo) throw erroHttp(400, 'Digite um código de cupom.');
+        const [cupom, produtos] = await Promise.all([
+            buscarCupomValido(pool, codigo),
+            pool.query(
+                `SELECT id_produto AS id, preco
+                 FROM produto
+                 WHERE id_produto = ANY($1::integer[])`,
+                [itens.map(item => item.id)]
+            )
+        ]);
+        if (produtos.rows.length !== itens.length) {
+            throw erroHttp(400, 'Um ou mais produtos do carrinho não estão mais disponíveis.');
+        }
+        const produtosPorId = new Map(produtos.rows.map(produto => [
+            Number(produto.id), Math.round(Number(produto.preco) * 100)
+        ]));
+        const subtotalCentavos = itens.reduce(
+            (total, item) => total + produtosPorId.get(item.id) * item.quantidade,
+            0
+        );
+        const descontoCentavos = calcularDescontoCentavos(subtotalCentavos, cupom);
+        res.json({
+            codigo: cupom.codigo,
+            percentual: Number(cupom.percentual_desconto),
+            subtotal: subtotalCentavos / 100,
+            desconto: descontoCentavos / 100
+        });
+    } catch (erro) {
+        if (erro.status) return res.status(erro.status).json({ erro: erro.message });
+        console.error('Erro ao validar cupom:', erro);
+        res.status(500).json({ erro: 'Não foi possível validar esse cupom agora.' });
+    }
+}
+
+async function iniciarJogoCupom(req, res) {
+    try {
+        const inicio = await pool.query(
+            `INSERT INTO jogo_cupom (cpf_pessoa, ultima_jogada, premio_resgatado)
+             VALUES ($1, NOW(), FALSE)
+             ON CONFLICT (cpf_pessoa) DO UPDATE
+             SET ultima_jogada = NOW(), premio_resgatado = FALSE
+             WHERE jogo_cupom.ultima_jogada <= NOW() - INTERVAL '48 hours'
+             RETURNING ultima_jogada`,
+            [req.usuario.id]
+        );
+        if (!inicio.rows.length) {
+            const { rows } = await pool.query(
+                `SELECT ultima_jogada
+                 FROM jogo_cupom
+                 WHERE cpf_pessoa = $1`,
+                [req.usuario.id]
+            );
+            const proximaJogada = new Date(new Date(rows[0].ultima_jogada).getTime() + 48 * 60 * 60 * 1000);
+            const tempoRestanteMs = Math.max(0, proximaJogada.getTime() - Date.now());
+            return res.status(429).json({
+                erro: 'Você já jogou recentemente.',
+                proximaJogada: proximaJogada.toISOString(),
+                tempoRestanteMs
+            });
+        }
+        res.json({ podeJogar: true });
+    } catch (erro) {
+        console.error('Erro ao iniciar o jogo de cupom:', erro);
+        res.status(500).json({ erro: 'Não foi possível iniciar o jogo agora.' });
+    }
+}
+
+async function sortearCupom(req, res) {
+    let client;
+    let transacaoIniciada = false;
+    try {
+        client = await pool.connect();
+        await client.query('BEGIN');
+        transacaoIniciada = true;
+        const { rows: jogos } = await client.query(
+            `SELECT ultima_jogada, premio_resgatado,
+                    ultima_jogada > NOW() - INTERVAL '48 hours' AS jogo_valido
+             FROM jogo_cupom
+             WHERE cpf_pessoa = $1
+             FOR UPDATE`,
+            [req.usuario.id]
+        );
+        if (!jogos.length || !jogos[0].jogo_valido) {
+            throw erroHttp(403, 'Inicie uma partida válida antes de resgatar o cupom.');
+        }
+        if (jogos[0].premio_resgatado) {
+            throw erroHttp(409, 'O cupom desta partida já foi resgatado.');
+        }
+
+        const { rows: cupons } = await client.query(
+            `SELECT codigo, percentual_desconto AS percentual
+             FROM cupom
+             WHERE ativo = TRUE
+               AND data_inicio <= CURRENT_DATE
+               AND (data_fim IS NULL OR data_fim >= CURRENT_DATE)
+             ORDER BY RANDOM()
+             LIMIT 1`
+        );
+        if (!cupons.length) throw erroHttp(404, 'Não há cupons disponíveis no momento.');
+
+        await client.query(
+            'UPDATE jogo_cupom SET premio_resgatado = TRUE WHERE cpf_pessoa = $1',
+            [req.usuario.id]
+        );
+        await client.query('COMMIT');
+        transacaoIniciada = false;
+        res.json({ ...cupons[0], percentual: Number(cupons[0].percentual) });
+    } catch (erro) {
+        if (client && transacaoIniciada) {
+            try { await client.query('ROLLBACK'); } catch (erroRollback) {
+                console.error('Erro ao desfazer o sorteio do cupom:', erroRollback);
+            }
+        }
+        if (erro.status) return res.status(erro.status).json({ erro: erro.message });
+        console.error('Erro ao sortear cupom para o jogo:', erro);
+        res.status(500).json({ erro: 'Não foi possível sortear um cupom agora.' });
+    } finally {
+        if (client) client.release();
     }
 }
 
@@ -56,7 +190,7 @@ function erroHttp(status, mensagem) {
 
 async function criarPedidoTeste(req, res) {
     const corpo = req.body && typeof req.body === 'object' ? req.body : {};
-    const { itens, idFrete, idFormaPagamento, idCartao, cartao } = corpo;
+    const { itens, idFrete, idFormaPagamento, idCartao, cartao, codigoCupom } = corpo;
 
     if (
         !Array.isArray(itens) ||
@@ -237,14 +371,21 @@ async function criarPedidoTeste(req, res) {
         const totalProdutos = itens.reduce((total, item) => {
             return total + Number(produtosPorId.get(item.id).preco) * item.quantidade;
         }, 0);
-        const valorTotal = Math.round((totalProdutos + Number(fretes[0].valor_frete)) * 100) / 100;
+        const cupom = await buscarCupomValido(client, codigoCupom);
+        const subtotalCentavos = Math.round(totalProdutos * 100);
+        const descontoCentavos = calcularDescontoCentavos(subtotalCentavos, cupom);
+        const valorDesconto = descontoCentavos / 100;
+        const valorTotal = Math.round((subtotalCentavos +
+            Math.round(Number(fretes[0].valor_frete) * 100) - descontoCentavos)) / 100;
 
         const statusPedido = ehPix ? 'Aguardando pagamento' : 'Pago';
         const { rows: pedidos } = await client.query(
-            `INSERT INTO pedido (cpf_pessoa, data_pedido, status_pedido, id_frete)
-             VALUES ($1, CURRENT_DATE, $3, $2)
+            `INSERT INTO pedido (
+                cpf_pessoa, data_pedido, status_pedido, id_frete, id_cupom, valor_desconto
+             )
+             VALUES ($1, CURRENT_DATE, $3, $2, $4, $5)
              RETURNING id_pedido`,
-            [req.usuario.id, idFrete, statusPedido]
+            [req.usuario.id, idFrete, statusPedido, cupom ? cupom.id_cupom : null, valorDesconto]
         );
         const idPedido = pedidos[0].id_pedido;
 
@@ -277,7 +418,7 @@ async function criarPedidoTeste(req, res) {
 
         await client.query('COMMIT');
         transacaoIniciada = false;
-        res.status(201).json({ id: Number(idPedido), total: valorTotal });
+        res.status(201).json({ id: Number(idPedido), total: valorTotal, desconto: valorDesconto });
     } catch (erro) {
         if (client && transacaoIniciada) {
             try {
@@ -481,6 +622,9 @@ async function cancelarPedidoCliente(req, res) {
 
 module.exports = {
     listarFretes,
+    validarCupom,
+    iniciarJogoCupom,
+    sortearCupom,
     listarMeusCartoes,
     criarPedidoTeste,
     listarMeusPedidos,

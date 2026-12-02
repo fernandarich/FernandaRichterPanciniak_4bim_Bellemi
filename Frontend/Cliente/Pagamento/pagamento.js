@@ -26,7 +26,15 @@
 
   const CHAVE_CARRINHO = 'bellemi_carrinho';
   const itensPedido = document.getElementById('itensPedido');
+  const subtotalProdutosTexto = document.getElementById('subtotalProdutos');
+  const valorDescontoTexto = document.getElementById('valorDesconto');
+  const linhaDesconto = document.getElementById('linhaDesconto');
+  const valorFreteTexto = document.getElementById('valorFrete');
   const totalPedido = document.getElementById('totalPedido');
+  const codigoCupom = document.getElementById('codigoCupom');
+  const aplicarCupom = document.getElementById('aplicarCupom');
+  const removerCupom = document.getElementById('removerCupom');
+  const mensagemCupom = document.getElementById('mensagemCupom');
   const formPagamento = document.getElementById('formPagamento');
   const estadoEntrega = document.getElementById('estadoEntrega');
   const tentarCarregarFretes = document.getElementById('tentarCarregarFretes');
@@ -55,7 +63,10 @@
   const moeda = valor => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   let carrinho = [];
   let totalProdutos = 0;
+  let subtotalOriginal = 0;
   let valorFrete = 0;
+  let descontoCupom = 0;
+  let codigoCupomAplicado = null;
   let cartaoSalvoSelecionado = null;
 
   const anoValidade = document.getElementById('anoValidade');
@@ -65,7 +76,11 @@
   function atualizarTotalPedido() {
     const opcaoEstado = estadoEntrega.selectedOptions[0];
     valorFrete = opcaoEstado ? Number(opcaoEstado.dataset.valorFrete || 0) : 0;
-    totalPedido.textContent = moeda(totalProdutos + valorFrete);
+    subtotalProdutosTexto.textContent = moeda(totalProdutos);
+    valorFreteTexto.textContent = moeda(valorFrete);
+    valorDescontoTexto.textContent = `− ${moeda(descontoCupom)}`;
+    linhaDesconto.hidden = !codigoCupomAplicado;
+    totalPedido.textContent = moeda(Math.max(0, totalProdutos - descontoCupom) + valorFrete);
     continuarPagamento.disabled = !carrinho.length || !estadoEntrega.value || campoFormasPagamento.disabled;
   }
 
@@ -291,6 +306,67 @@
   tentarCarregarFretes.addEventListener('click', carregarFretes);
   estadoEntrega.addEventListener('change', atualizarTotalPedido);
 
+  aplicarCupom.addEventListener('click', async () => {
+    const codigo = codigoCupom.value.trim();
+    if (!codigo) {
+      mensagemCupom.textContent = 'Digite o código do cupom.';
+      mensagemCupom.className = 'mensagem-cupom erro';
+      return;
+    }
+    aplicarCupom.disabled = true;
+    mensagemCupom.textContent = 'Conferindo seu cupom...';
+    mensagemCupom.className = 'mensagem-cupom';
+    try {
+      const resposta = await fetch(`${API_URL}/api/pedidos/cupons/validar`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          codigoCupom: codigo,
+          itens: carrinho.map(item => ({ id: Number(item.id), quantidade: Number(item.qtd) }))
+        })
+      });
+      if (resposta.status === 401) {
+        location.replace(new URL('../../Login/login.html?proxima=pagamento', location.href).href);
+        return;
+      }
+      const resultado = await resposta.json().catch(() => null);
+      if (!resposta.ok) throw new Error(resultado?.erro || 'Não foi possível validar o cupom.');
+      if (!resultado || typeof resultado.codigo !== 'string' ||
+          !Number.isFinite(Number(resultado.subtotal)) || !Number.isFinite(Number(resultado.desconto))) {
+        throw new Error('O servidor retornou dados de cupom inválidos.');
+      }
+      codigoCupomAplicado = resultado.codigo;
+      codigoCupom.value = resultado.codigo;
+      totalProdutos = Number(resultado.subtotal);
+      descontoCupom = Math.min(totalProdutos, Number(resultado.desconto));
+      aplicarCupom.hidden = true;
+      removerCupom.hidden = false;
+      mensagemCupom.textContent = `Cupom aplicado! ${Number(resultado.percentual)}% de desconto nos produtos.`;
+      mensagemCupom.className = 'mensagem-cupom sucesso';
+      atualizarTotalPedido();
+    } catch (erro) {
+      mensagemCupom.textContent = erro instanceof TypeError
+        ? 'Não consegui acessar o servidor para conferir o cupom.'
+        : erro.message;
+      mensagemCupom.className = 'mensagem-cupom erro';
+    } finally {
+      aplicarCupom.disabled = false;
+    }
+  });
+
+  removerCupom.addEventListener('click', () => {
+    codigoCupomAplicado = null;
+    descontoCupom = 0;
+    totalProdutos = subtotalOriginal;
+    codigoCupom.value = '';
+    aplicarCupom.hidden = false;
+    removerCupom.hidden = true;
+    mensagemCupom.textContent = 'Cupom removido.';
+    mensagemCupom.className = 'mensagem-cupom';
+    atualizarTotalPedido();
+  });
+
   try {
     const salvo = JSON.parse(localStorage.getItem(CHAVE_CARRINHO) || '[]');
     if (Array.isArray(salvo)) {
@@ -306,10 +382,12 @@
   }
 
   totalProdutos = carrinho.reduce((soma, item) => soma + Number(item.preco) * Number(item.qtd), 0);
+  subtotalOriginal = totalProdutos;
   if (!carrinho.length) {
     itensPedido.innerHTML = '<li class="vazio">Seu carrinho está vazio. Volte à loja para escolher seus produtos.</li>';
     formPagamento.querySelector('button[type="submit"]').disabled = true;
     formPagamento.querySelectorAll('input').forEach(input => { input.disabled = true; });
+    aplicarCupom.disabled = true;
   } else {
     itensPedido.innerHTML = carrinho.map(item => {
       const linha = document.createElement('li');
@@ -334,7 +412,8 @@
       formaId: Number(forma.value),
       formaNome: nomeForma,
       freteId: Number(estadoEntrega.value),
-      total: totalProdutos + valorFrete
+      total: Math.max(0, totalProdutos - descontoCupom) + valorFrete,
+      codigoCupom: codigoCupomAplicado
     };
     sessionStorage.setItem('bellemi_pagamento_etapa', JSON.stringify(dadosEtapa));
 
@@ -375,6 +454,7 @@
         body: JSON.stringify({
           idFormaPagamento,
           idFrete: Number(estadoEntrega.value),
+          codigoCupom: codigoCupomAplicado,
           itens: carrinho.map(item => ({
             id: Number(item.id),
             quantidade: Number(item.qtd)

@@ -3,6 +3,7 @@ CREATE TABLE PESSOA(
 	nome_pessoa VARCHAR(100)NOT NULL,
 	email VARCHAR(250) NOT NULL UNIQUE,
 	senha VARCHAR(20) NOT NULL,
+	senha_temporaria BOOLEAN NOT NULL DEFAULT FALSE,
 	telefone VARCHAR(20)
 );
 
@@ -27,6 +28,15 @@ CREATE TABLE CLIENTE(
 );
 
 --DROP TABLE CLIENTE;
+
+CREATE TABLE JOGO_CUPOM(
+	cpf_pessoa VARCHAR(11) PRIMARY KEY,
+	ultima_jogada TIMESTAMPTZ NOT NULL,
+	premio_resgatado BOOLEAN NOT NULL DEFAULT FALSE,
+	FOREIGN KEY (cpf_pessoa)
+		REFERENCES PESSOA(cpf_pessoa)
+		ON DELETE CASCADE
+);
 
 CREATE TABLE CATEGORIA(
 	id_categoria SERIAL PRIMARY KEY,
@@ -73,6 +83,18 @@ CREATE TABLE PRODUTO(
 );
 
 --DROP TABLE PRODUTO;
+
+CREATE TABLE MOVIMENTACAO_ESTOQUE (
+	id_movimentacao SERIAL PRIMARY KEY,
+	id_produto INTEGER NOT NULL REFERENCES PRODUTO(id_produto) ON DELETE CASCADE,
+	tipo VARCHAR(10) NOT NULL CHECK (tipo IN ('entrada', 'saida')),
+	quantidade INTEGER NOT NULL CHECK (quantidade > 0),
+	data_movimentacao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	responsavel VARCHAR(100) NOT NULL,
+	observacao VARCHAR(250)
+);
+
+--DROP TABLE MOVIMENTACAO_ESTOQUE;
 
 CREATE TABLE PRODUTO_FORNECEDOR(
 	id_produto INTEGER,
@@ -196,6 +218,33 @@ CREATE TABLE IF NOT EXISTS DEVOLUCAO(
 );
 
 --DROP TABLE DEVOLUCAO;
+
+CREATE TABLE IF NOT EXISTS MOVIMENTACAO_ESTOQUE (
+    id_movimentacao SERIAL PRIMARY KEY,
+    id_produto INTEGER NOT NULL REFERENCES PRODUTO(id_produto) ON DELETE CASCADE,
+    tipo VARCHAR(10) NOT NULL CHECK (tipo IN ('entrada', 'saida')),
+    quantidade INTEGER NOT NULL CHECK (quantidade > 0),
+    data_movimentacao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    responsavel VARCHAR(100) NOT NULL,
+    observacao VARCHAR(250)
+);
+
+--DROP TABLE MOVIMENTACAO_ESTOQUE;
+
+ALTER TABLE PESSOA
+ADD COLUMN IF NOT EXISTS senha_temporaria BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Execute uma vez no banco Bellemi para habilitar a recuperação de senha.
+CREATE TABLE IF NOT EXISTS recuperacao_senha (
+    cpf_pessoa VARCHAR(11) PRIMARY KEY REFERENCES PESSOA(cpf_pessoa) ON DELETE CASCADE,
+    codigo_hash CHAR(64) NOT NULL,
+    sal CHAR(32) NOT NULL,
+    expira_em TIMESTAMPTZ NOT NULL,
+    solicitado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    tentativas SMALLINT NOT NULL DEFAULT 0 CHECK (tentativas BETWEEN 0 AND 5)
+);
+
+--DROP TABLE recuperacao_senha;
 
 --INSERTS GIGANTES TÁ?
 
@@ -650,3 +699,12 @@ JOIN (
 -- Tipos de produto dentro de cada categoria (Maquiagem -> Base, Sombra, Batom...)
 -- Rode no seu banco (PostgreSQL) e depois cadastre/atualize os produtos com o id_subcategoria certo.
 -- Confira se os nomes das tabelas e colunas batem com o seu bellemi.sql.
+
+CREATE TABLE IF NOT EXISTS recuperacao_senha (
+    cpf_pessoa VARCHAR(11) PRIMARY KEY REFERENCES PESSOA(cpf_pessoa) ON DELETE CASCADE,
+    codigo_hash CHAR(64) NOT NULL,
+    sal CHAR(32) NOT NULL,
+    expira_em TIMESTAMPTZ NOT NULL,
+    solicitado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    tentativas SMALLINT NOT NULL DEFAULT 0 CHECK (tentativas BETWEEN 0 AND 5)
+);

@@ -210,15 +210,10 @@
       } else {
         const proximos = proximoStatus(pedido);
         if (proximos.length) {
-          const seletor = document.createElement('select');
-          seletor.setAttribute('aria-label', `Próximo status do pedido ${pedido.id}`);
-          proximos.forEach(status => {
-            const opcao = texto(document.createElement('option'), status);
-            opcao.value = status;
-            seletor.append(opcao);
-          });
           const atualizar = criarBotao('Atualizar status', 'atualizar');
-          acoes.append(seletor, atualizar);
+          atualizar.dataset.status = proximos[0];
+          atualizar.title = `Avançar pedido para ${proximos[0]}`;
+          acoes.append(atualizar);
         }
       }
 
@@ -251,7 +246,7 @@
   async function atualizarStatus(botao, pedido) {
     let status = botao.dataset.acao;
     if (status === 'atualizar') {
-      status = botao.parentElement.querySelector('select')?.value;
+      status = botao.dataset.status;
     }
     if (!status) return;
     if (status === 'Cancelado' && !window.confirm(`Deseja cancelar o pedido #${pedido.id}?`)) return;

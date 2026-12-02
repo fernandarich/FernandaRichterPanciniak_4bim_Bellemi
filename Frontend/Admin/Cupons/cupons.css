@@ -1,0 +1,204 @@
+.cupons-container {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding: 26px clamp(16px, 4vw, 48px);
+  display: grid;
+  gap: 22px;
+}
+
+.cabecalho {
+  padding-inline: clamp(18px, 5vw, 64px);
+  padding-bottom: 1.5rem;
+  text-align: center;
+}
+
+.cabecalho h1 {
+  margin: .35rem 0 .25rem;
+  font-size: clamp(2.2rem, 4vw, 2.7rem);
+}
+
+.cabecalho p {
+  max-width: 680px;
+  margin: 0 auto;
+  color: #7d6b73;
+}
+
+.painel-cupom {
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid rgba(168, 50, 94, .16);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .9);
+  box-shadow: 0 12px 30px rgba(58, 31, 48, .06);
+}
+
+.titulo-secao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.titulo-secao h2 {
+  margin: 0;
+  color: #3a1f30;
+  font: 600 1.8rem/1.1 "Cormorant Garamond", Georgia, serif;
+}
+
+.titulo-secao p {
+  margin: 5px 0 0;
+  color: #7d6b73;
+}
+
+#formCupom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  max-width: 780px;
+}
+
+.campo-cupom {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+}
+
+.campo-cupom label,
+.datas-cupom label {
+  color: #3a1f30;
+  font-size: .93rem;
+  font-weight: 650;
+}
+
+.campo-cupom input,
+.datas-cupom input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #e3d4da;
+  border-radius: 10px;
+  color: #3a1f30;
+  background: #fff;
+  font: inherit;
+}
+
+.campo-cupom input:focus,
+.datas-cupom input:focus {
+  outline: 3px solid rgba(168, 50, 94, .13);
+  border-color: #a8325e;
+}
+
+.campo-cupom small,
+.datas-cupom label span {
+  color: #7d6b73;
+  font-size: .82rem;
+  font-weight: 400;
+}
+
+.entrada-percentual { position: relative; }
+.entrada-percentual input { padding-right: 42px; }
+.entrada-percentual > span {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  color: #7d6b73;
+  transform: translateY(-50%);
+}
+
+.datas-cupom {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.datas-cupom label { display: grid; gap: 7px; }
+
+.opcao-ativo {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #3a1f30;
+  font-weight: 550;
+}
+
+.opcao-ativo input { width: 17px; height: 17px; accent-color: #a8325e; }
+
+.botao-principal,
+.botao-secundario,
+.acao-cupom {
+  min-height: 40px;
+  padding: 9px 15px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.botao-principal {
+  width: fit-content;
+  min-width: 190px;
+  padding: 11px 18px;
+  border-color: rgba(168, 50, 94, .18);
+  color: #6e1f3f;
+  background: linear-gradient(135deg, #fff8fa, #f4dce5);
+  box-shadow: 0 5px 14px rgba(168, 50, 94, .09);
+}
+
+button.botao-principal:hover,
+button.botao-secundario:hover,
+button.acao-cupom:hover { background: linear-gradient(135deg, #f8e7ed, #eef2e9); filter: none; }
+.botao-principal:disabled,
+.acao-cupom:disabled { opacity: .6; cursor: wait; }
+
+button.botao-secundario {
+  flex: 0 0 auto;
+  border: 1px solid rgba(168, 50, 94, .16);
+  color: #86264a;
+  background: #fff6f8;
+  box-shadow: none;
+}
+
+.tabela-scroll { overflow-x: auto; }
+.tabela-scroll table { width: 100%; min-width: 680px; border-collapse: collapse; }
+.tabela-scroll th,
+.tabela-scroll td { padding: 13px 12px; border-bottom: 1px solid #f0e5e9; text-align: left; }
+.tabela-scroll th { color: #7d6b73; font-size: .84rem; font-weight: 650; }
+.tabela-scroll tbody tr:last-child td { border-bottom: 0; }
+td code { padding: 4px 8px; border-radius: 7px; color: #86264a; background: #fff4f7; font: 700 .9rem "Jost", sans-serif; }
+
+.situacao {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #47603f;
+  background: #eaf2e7;
+  font-size: .82rem;
+  font-weight: 700;
+}
+.situacao.inativo,
+.situacao.expirado { color: #86264a; background: #fce8ee; }
+.situacao.programado { color: #8a5c13; background: #fff2d8; }
+button.acao-cupom { min-height: 34px; border: 1px solid rgba(168, 50, 94, .15); color: #86264a; background: #fff6f8; box-shadow: none; font-size: .86rem; }
+button.acao-cupom.ativar { color: #47603f; background: #f1f5ee; }
+
+.mensagem {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid rgba(70, 114, 72, .12);
+  border-radius: 10px;
+  color: #47603f;
+  background: #eaf2e7;
+}
+.mensagem.erro { color: #9a244f; background: #fce8ee; }
+
+@media (max-width: 620px) {
+  .cupons-container { padding-top: 18px; }
+  .painel-cupom { padding: 18px; }
+  #formCupom, .datas-cupom { grid-template-columns: 1fr; }
+  .datas-cupom, .opcao-ativo { grid-column: 1; }
+  .titulo-secao { align-items: flex-start; flex-direction: column; }
+  .botao-principal, .botao-secundario { width: 100%; }
+}

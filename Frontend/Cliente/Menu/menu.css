@@ -1640,3 +1640,34 @@ main .grade .corpo .botao:disabled { opacity: .58; cursor: not-allowed; }
   main .grade .corpo h3 { font-size: 1.18rem; }
   main .grade .corpo .botao { padding: .65rem .4rem; font-size: .8rem; }
 }
+
+/* Joguinho de cupom */
+.brilho-convite { width: min(1120px, calc(100% - 2rem)); margin: 2rem auto 4rem; padding: clamp(1.4rem, 4vw, 2.5rem); display: flex; align-items: center; gap: 1.4rem; border: 1px solid rgba(194,42,98,.18); border-radius: var(--raio-g); background: linear-gradient(110deg, #fff8fa, #f5f1e9 65%, #edf2e9); box-shadow: var(--sombra-suave); }
+.brilho-convite-icone { width: 4.5rem; height: 4.5rem; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 2.5rem; background: var(--gradiente-ameixa); box-shadow: 0 8px 22px rgba(168,50,94,.22); }
+.brilho-convite-texto { flex: 1; }
+.brilho-convite h2 { margin: .05rem 0; font: 600 clamp(1.7rem, 4vw, 2.25rem)/1.1 var(--display); color: var(--ameixa); }
+.brilho-convite p:last-child { margin-top: .35rem; color: var(--suave); }
+.brilho-dialogo { position: fixed; inset: 0; margin: auto; width: min(32rem, calc(100% - 2rem)); max-width: none; max-height: min(90vh, 48rem); overflow-y: auto; padding: clamp(1.3rem, 5vw, 2rem); border: 1px solid var(--linha); border-radius: var(--raio-g); color: var(--tinta); background: radial-gradient(circle at 100% 0, #f5e8ec, transparent 45%), var(--papel); box-shadow: var(--sombra-alta); }
+.brilho-dialogo::backdrop { background: rgba(43,20,32,.55); backdrop-filter: blur(4px); }
+.brilho-fechar { position: absolute; top: .7rem; right: .9rem; width: 2.4rem; height: 2.4rem; border: 0; border-radius: 50%; background: #fff; color: var(--ameixa); font-size: 1.6rem; cursor: pointer; }
+.brilho-cabecalho { text-align: center; padding: .4rem 1.4rem .8rem; }
+.brilho-cabecalho h2 { font: 600 2.4rem/1.05 var(--display); color: var(--ameixa); }
+.brilho-cabecalho #jogoInstrucao { margin-top: .45rem; color: var(--suave); }
+.brilho-limite { display: block; margin-top: .25rem; color: var(--suave); font-size: .82rem; }
+.brilho-entrar { display: inline-block; margin: .5rem 0; color: var(--amora-escura); font-weight: 600; text-decoration: underline; }
+.brilho-status { display: flex; justify-content: space-between; padding: .6rem .85rem; border-radius: var(--raio-p); background: #fff; color: var(--suave); }
+.brilho-status strong { color: var(--amora-escura); }
+.brilho-campo { position: relative; height: 15rem; margin: .8rem 0; overflow: hidden; border: 1px solid rgba(194,42,98,.15); border-radius: var(--raio-m); background: radial-gradient(circle at 25% 35%, #fff 0, transparent 35%), linear-gradient(135deg,#fce8ee,#f7f1e8 60%,#e7ede3); }
+.brilho-alvo { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 3.5rem; height: 3.5rem; display: grid; place-items: center; border: 0; border-radius: 50%; color: #d9a24a; background: rgba(255,255,255,.78); font-size: 2.45rem; line-height: 1; cursor: pointer; filter: drop-shadow(0 4px 8px rgba(168,50,94,.2)); animation: brilho-pulsa 1.1s ease-in-out infinite alternate; }
+.brilho-alvo.alvo-bomba { color: initial; font-size: 2rem; animation: brilho-pulsa .8s ease-in-out infinite alternate; }
+@keyframes brilho-pulsa { to { scale: 1.15; filter: drop-shadow(0 5px 13px rgba(168,50,94,.42)); } }
+.brilho-iniciar { display: flex; width: 100%; }
+.brilho-resultado { padding: 1rem 0 .4rem; text-align: center; }
+.brilho-premio-icone { color: var(--amora); font-size: 2.5rem; }
+.brilho-resultado h3 { font: 600 1.8rem var(--display); color: var(--ameixa); }
+.brilho-resultado p { color: var(--suave); }
+.brilho-cupom { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: .8rem 0; padding: .65rem .7rem .65rem 1rem; border: 1px dashed var(--amora); border-radius: var(--raio-p); background: #fff; }
+.brilho-cupom code { color: var(--amora-escura); font: 700 1.05rem var(--corpo); letter-spacing: .1em; }
+.brilho-cupom button { padding: .5rem .8rem; border: 0; border-radius: .5rem; color: #fff; background: var(--amora); font: 500 .9rem var(--corpo); cursor: pointer; }
+.brilho-resultado small { color: var(--suave); }
+@media (max-width: 620px) { .brilho-convite { flex-wrap: wrap; gap: 1rem; margin: 1rem auto 2.5rem; } .brilho-convite-icone { width: 3.5rem; height: 3.5rem; font-size: 2rem; } .brilho-convite-texto { flex-basis: calc(100% - 5rem); } .brilho-convite > .botao { width: 100%; } .brilho-campo { height: 13rem; } }

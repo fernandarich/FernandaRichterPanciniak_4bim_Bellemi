@@ -18,6 +18,7 @@ Além da experiência do cliente, o sistema conta com uma área administrativa d
 
 ### 🛍️ Área do cliente
 - Cadastro e login de usuários.
+- Recuperação de senha por código enviado por e-mail.
 - Navegação pelo catálogo de produtos.
 - Visualização de produtos por categorias e subcategorias.
 - Pesquisa e filtros de produtos.
@@ -64,6 +65,10 @@ Entre as principais entidades do banco de dados estão:
 - FRETE_ESTADO
 
 As tabelas são relacionadas para garantir a organização e a consistência das informações.
+
+### Recuperação de senha
+
+Para ativar o envio dos códigos, execute `Backend/Login/recuperacaoSenha.sql` uma vez no banco Bellemi e configure `RESEND_API_KEY` em `Backend/.env`. Sem domínio próprio, o projeto usa `Bellemi <onboarding@resend.dev>` para testes; nessa modalidade, o Resend só entrega para o e-mail confirmado na conta. Para enviar a outros destinatários, será necessário verificar um domínio próprio no Resend.
 
 
 ## 🎀 Identidade visual

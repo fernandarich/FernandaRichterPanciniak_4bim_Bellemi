@@ -51,6 +51,8 @@ app.use('/api/maquiagem-vegana', require('./Client/Routes/maquiagemVeganaRoutes'
 app.use('/api/pedidos', require('./Client/Routes/pedidosRoutes'));
 app.use('/api/pix', require('./Client/Routes/pixRoutes'));
 app.use('/api/admin/produtos', require('./Admin/Routes/produtosRoutes'));
+app.use('/api/admin/cupons', require('./Admin/Routes/cuponsRoutes'));
+app.use('/api/admin/estoque', require('./Admin/Routes/estoqueRoutes'));
 app.use('/api/admin/pedidos', require('./Admin/Routes/pedidosRoutes'));
 app.use('/api/admin/clientes', require('./Admin/Routes/clienteRoutes'));
 app.use('/api/admin/funcionarios', require('./Admin/Routes/funcionarioRoutes'));

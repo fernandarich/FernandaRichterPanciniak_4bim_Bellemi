@@ -67,13 +67,23 @@
     </div>
   </section>
 
+  <section class="brilho-convite" aria-labelledby="brilho-titulo">
+    <div class="brilho-convite-icone" aria-hidden="true">✦</div>
+    <div class="brilho-convite-texto">
+      <p class="hero-selo">um mimo brincando</p>
+      <h2 id="brilho-titulo">Pegue o brilho!</h2>
+      <p>Toque nas estrelinhas e descubra seu cupom surpresa.</p>
+    </div>
+    <button class="botao" id="abrirBrilho" type="button">Quero brincar <span aria-hidden="true">→</span></button>
+  </section>
+
   <section class="categorias" id="categorias" aria-labelledby="titulo-categorias">
     <div class="secao-cabecalho"><p class="hero-selo">encontre seu favorito</p><h2 class="titulo-secao" id="titulo-categorias">Um carinho para cada momento</h2></div>
     <div class="categorias-grade">
-      <a class="categoria-card" href="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/Cliente/Maquiagem/maquiagem.html"><img src="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/img/batomcremosorosa.jpg" alt=""><span>Maquiagem <b>&#8594;</b></span></a>
+      <a class="categoria-card" href="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/Cliente/Maquiagem/maquiagem.html"><img src="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/img/tintafacial.jpg" alt=""><span>Maquiagem <b>&#8594;</b></span></a>
       <a class="categoria-card" href="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/Cliente/SkinCare/skincare.html"><img src="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/img/serumvitaminac.jpg" alt=""><span>Skincare <b>&#8594;</b></span></a>
-      <a class="categoria-card" href="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/Cliente/Cabelos/cabelos.html"><img src="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/img/mascaranutritiva.jpg" alt=""><span>Cabelos <b>&#8594;</b></span></a>
-      <a class="categoria-card" href="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/Cliente/Perfumes/perfumes.html"><img src="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/img/aguamicelar.jpg" alt=""><span>Cuidados &amp; mais <b>&#8594;</b></span></a>
+      <a class="categoria-card" href="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/Cliente/Cabelos/cabelos.html"><img src="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/img/shampoohidratante.jpg" alt=""><span>Cabelos <b>&#8594;</b></span></a>
+      <a class="categoria-card" href="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/Cliente/Perfumes/perfumes.html"><img src="/FernandaRichterPanciniak_4bim_Bellemi/Frontend/img/saboneteliquidofloral.jpg" alt=""><span>Cuidados &amp; mais <b>&#8594;</b></span></a>
     </div>
   </section>
 
@@ -158,7 +168,31 @@
 </aside>
 <div class="aviso-add" id="avisoAdd" role="status" aria-live="polite"></div>
 
+<dialog class="brilho-dialogo" id="jogoBrilho" aria-labelledby="jogoTitulo">
+  <button class="brilho-fechar" id="fecharBrilho" type="button" aria-label="Fechar">&times;</button>
+  <div class="brilho-cabecalho">
+    <p class="hero-selo">um joguinho rapidinho</p>
+    <h2 id="jogoTitulo">Pegue o brilho</h2>
+    <p id="jogoInstrucao">Toque em 5 estrelinhas antes que o tempo acabe!</p>
+    <small class="brilho-limite">Uma partida por conta a cada 48 horas.</small>
+    <a class="brilho-entrar" id="entrarParaJogar" href="../../Login/login.html" hidden>Entrar para jogar</a>
+  </div>
+  <div class="brilho-status"><span>Brilhos: <strong id="brilhoPontos">0</strong>/5</span><span>Tempo: <strong id="brilhoTempo">15</strong>s</span></div>
+  <div class="brilho-campo" id="brilhoCampo" aria-label="Área do jogo">
+    <button class="brilho-alvo" id="brilhoAlvo" type="button" aria-label="Pegar estrelinha">✦</button>
+  </div>
+  <div class="brilho-resultado" id="brilhoResultado" role="status" aria-live="polite" hidden>
+    <span class="brilho-premio-icone" aria-hidden="true">✿</span>
+    <h3>Você conseguiu!</h3>
+    <p id="mensagemPremio">Sorteando seu cupom surpresa...</p>
+    <div class="brilho-cupom" id="linhaCupom" hidden><code id="codigoCupomPremio"></code><button id="copiarBrilho" type="button" disabled>Copiar</button></div>
+    <small id="legendaPremio">Um cupom ativo será escolhido para você.</small>
+  </div>
+  <button class="botao brilho-iniciar" id="iniciarBrilho" type="button">Começar</button>
+</dialog>
+
 <script src="menu.js"></script>
+<script src="brilho.js" defer></script>
   <script src="../../cookies.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controle de Estoque | Bellemi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estoque.css">
+  <link rel="stylesheet" href="../Admin.css">
+  <script src="estoque.js" defer></script>
+</head>
+<body>
+  <header class="cabecalho">
+    <div>
+      <a class="voltar-painel" href="../Menu/menu.html">← Painel administrativo</a>
+      <h1>Controle de Estoque</h1>
+      <p>Acompanhe as entradas, saídas e quantidades disponíveis.</p>
+    </div>
+  </header>
+
+  <main class="estoque-container">
+    <p id="mensagem" role="status" aria-live="polite" hidden></p>
+
+    <section class="resumo" aria-label="Resumo do estoque">
+      <article><span>Produtos cadastrados</span><strong id="totalProdutos">—</strong></article>
+      <article><span>Estoque baixo <small>(até 5 unidades)</small></span><strong id="estoqueBaixo">—</strong></article>
+      <article><span>Sem estoque</span><strong id="semEstoque">—</strong></article>
+    </section>
+
+    <section class="movimentacoes">
+      <h2>Registrar movimentação</h2>
+      <div class="formularios">
+        <form id="formEntrada" class="form-mov entrada">
+          <h3>Registrar entrada</h3>
+          <label for="produtoEntrada">Produto</label>
+          <select id="produtoEntrada" required><option value="">Carregando produtos...</option></select>
+          <label for="quantidadeEntrada">Quantidade</label>
+          <input id="quantidadeEntrada" type="number" min="1" step="1" required>
+          <label for="observacaoEntrada">Observação</label>
+          <textarea id="observacaoEntrada" maxlength="250" placeholder="Ex.: reposição de produtos"></textarea>
+          <button type="submit">Adicionar ao estoque</button>
+        </form>
+
+        <form id="formSaida" class="form-mov saida">
+          <h3>Registrar saída</h3>
+          <label for="produtoSaida">Produto</label>
+          <select id="produtoSaida" required><option value="">Carregando produtos...</option></select>
+          <label for="quantidadeSaida">Quantidade</label>
+          <input id="quantidadeSaida" type="number" min="1" step="1" required>
+          <label for="observacaoSaida">Observação</label>
+          <textarea id="observacaoSaida" maxlength="250" placeholder="Ex.: produto danificado ou ajuste"></textarea>
+          <button type="submit">Retirar do estoque</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="painel-lista">
+      <div class="titulo-secao">
+        <div><h2>Produtos em estoque</h2><p>Consulte a quantidade disponível por produto.</p></div>
+        <button id="atualizar" type="button" class="secundario">Atualizar</button>
+      </div>
+      <div class="filtros">
+        <input id="pesquisa" type="search" placeholder="Buscar por nome, código ou categoria..." aria-label="Buscar produto">
+        <select id="filtro" aria-label="Filtrar produtos">
+          <option value="todos">Todos os produtos</option>
+          <option value="baixo">Estoque baixo</option>
+          <option value="zerado">Sem estoque</option>
+        </select>
+      </div>
+      <div class="tabela-scroll">
+        <table class="tabela-produtos">
+          <thead><tr><th>Código</th><th>Produto</th><th>Categoria</th><th>Quantidade</th><th>Situação</th></tr></thead>
+          <tbody id="listaProdutos"><tr><td colspan="5">Carregando produtos...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="painel-lista">
+      <div class="titulo-secao">
+        <div><h2>Histórico de movimentações</h2><p>Exibindo as últimas 100 movimentações.</p></div>
+      </div>
+      <div class="tabela-scroll">
+        <table class="tabela-historico">
+          <thead><tr><th>Produto</th><th>Tipo</th><th>Quantidade</th><th>Data</th><th>Responsável</th><th>Observação</th></tr></thead>
+          <tbody id="historico"><tr><td colspan="6">Carregando histórico...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <footer class="rodape">Bellemi · Painel administrativo</footer>
+</body>
+</html>

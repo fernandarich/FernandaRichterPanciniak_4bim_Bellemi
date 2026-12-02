@@ -337,13 +337,15 @@ tbody tr:last-child td {
 .gc-modal-conteudo {
   background-color: var(--bg-card);
   width: 100%;
-  max-width: 480px;
+  max-width: 600px;
   border-radius: 20px;
-  padding: 2rem;
+  padding: 1.75rem 2rem 1.25rem;
   border: 1px solid var(--rosa-medio);
   box-shadow: 0 20px 45px rgba(122, 46, 67, 0.15);
   max-height: 90vh;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .gc-modal-topo {
@@ -391,6 +393,31 @@ tbody tr:last-child td {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.15rem 0.45rem 0.25rem 0;
+  scrollbar-width: thin;
+  scrollbar-color: #d7a4b5 #f8edf1;
+}
+
+#formCliente::-webkit-scrollbar {
+  width: 8px;
+}
+
+#formCliente::-webkit-scrollbar-track {
+  background: #f8edf1;
+  border-radius: 10px;
+}
+
+#formCliente::-webkit-scrollbar-thumb {
+  background: #d7a4b5;
+  border: 2px solid #f8edf1;
+  border-radius: 10px;
+}
+
+#formCliente::-webkit-scrollbar-thumb:hover {
+  background: #b96683;
 }
 
 #formCliente label {
@@ -417,9 +444,12 @@ tbody tr:last-child td {
   display: flex;
   justify-content: flex-end;
   gap: 0.8rem;
-  margin-top: 1.5rem;
+  margin-top: 1rem;
   padding-top: 1rem;
   border-top: 1px solid var(--rosa-claro);
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-card);
 }
 
 /* =========================================
@@ -439,6 +469,15 @@ footer {
    RESPONSIVIDADE
    ========================================= */
 @media (max-width: 768px) {
+  .gc-modal {
+    padding: 0.75rem;
+  }
+
+  .gc-modal-conteudo {
+    max-height: 94vh;
+    padding: 1.25rem 1.15rem 1rem;
+  }
+
   .btn-voltar-menu {
     position: static;
     display: inline-block;

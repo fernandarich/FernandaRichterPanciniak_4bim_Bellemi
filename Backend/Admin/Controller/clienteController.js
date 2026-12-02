@@ -45,8 +45,8 @@ async function criarCliente(req, res) {
         client = await pool.connect();
         await client.query('BEGIN');
         await client.query(
-            `INSERT INTO pessoa (cpf_pessoa, nome_pessoa, email, senha, telefone)
-             VALUES ($1, $2, $3, $4, $5)`,
+            `INSERT INTO pessoa (cpf_pessoa, nome_pessoa, email, senha, telefone, senha_temporaria)
+             VALUES ($1, $2, $3, $4, $5, TRUE)`,
             [cpf, nome, email, senha, telefone || null]
         );
         await client.query('INSERT INTO cliente (cpf_pessoa, renda_cliente) VALUES ($1, $2)', [cpf, renda]);

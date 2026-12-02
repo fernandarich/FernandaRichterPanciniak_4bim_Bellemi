@@ -1,5 +1,5 @@
 const pool = require('../db');
-const { randomBytes } = require('crypto');
+const { randomBytes, randomInt, createHash, timingSafeEqual } = require('crypto');
 
 const DURACAO_SESSAO_MS = 8 * 60 * 60 * 1000;
 const COOKIE_SESSAO = 'bellemi_sessao';
@@ -57,6 +57,7 @@ async function login(req, res) {
                 p.cpf_pessoa AS id,
                 p.nome_pessoa AS nome,
                 p.senha,
+                p.senha_temporaria AS "senhaTemporaria",
                 (f.cpf_pessoa IS NOT NULL) AS eh_funcionario,
                 (c.cpf_pessoa IS NOT NULL) AS eh_cliente
              FROM PESSOA p
@@ -89,7 +90,8 @@ async function login(req, res) {
             const sessao = criarSessao({
                 id: pessoa.id,
                 nome: pessoa.nome,
-                perfil: 'selecao'
+                perfil: 'selecao',
+                trocaSenhaObrigatoria: Boolean(pessoa.senhaTemporaria)
             }, res, perfisDisponiveis);
             return res.json({ ...sessao, escolherPerfil: true, perfisDisponiveis });
         }
@@ -97,11 +99,152 @@ async function login(req, res) {
         return res.json(criarSessao({
             id: pessoa.id,
             nome: pessoa.nome,
-            perfil: 'cliente'
+            perfil: 'cliente',
+            trocaSenhaObrigatoria: Boolean(pessoa.senhaTemporaria)
         }, res));
     } catch (erro) {
         console.error('Erro ao autenticar usuário:', erro);
         res.status(500).json({ erro: 'Não foi possível fazer login.' });
+    }
+}
+
+const respostaRecuperacao = 'Se o e-mail estiver cadastrado, você receberá um código para trocar a senha.';
+
+async function solicitarCodigoSenha(req, res) {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 250) {
+        return res.status(400).json({ erro: 'Informe um e-mail válido.' });
+    }
+
+    const apiKey = process.env.RESEND_API_KEY;
+    const remetente = process.env.RESEND_FROM_EMAIL || 'Bellemi <onboarding@resend.dev>';
+    if (!apiKey) {
+        return res.status(503).json({ erro: 'O envio de e-mail ainda não está configurado no servidor.' });
+    }
+
+    try {
+        const { rows } = await pool.query(
+            'SELECT cpf_pessoa AS cpf FROM PESSOA WHERE LOWER(email) = $1', [email]
+        );
+        if (!rows.length) return res.json({ mensagem: respostaRecuperacao });
+
+        const cpf = rows[0].cpf;
+        const limite = await pool.query(
+            `SELECT 1 FROM recuperacao_senha
+             WHERE cpf_pessoa = $1 AND solicitado_em > NOW() - INTERVAL '60 seconds'`, [cpf]
+        );
+        if (limite.rowCount) return res.json({ mensagem: respostaRecuperacao });
+
+        const codigo = String(randomInt(0, 1000000)).padStart(6, '0');
+        const sal = randomBytes(16).toString('hex');
+        const hash = createHash('sha256').update(`${sal}:${codigo}`).digest('hex');
+        await pool.query(
+            `INSERT INTO recuperacao_senha (cpf_pessoa, codigo_hash, sal, expira_em, solicitado_em, tentativas)
+             VALUES ($1, $2, $3, NOW() + INTERVAL '10 minutes', NOW(), 0)
+             ON CONFLICT (cpf_pessoa) DO UPDATE SET codigo_hash = EXCLUDED.codigo_hash,
+               sal = EXCLUDED.sal, expira_em = EXCLUDED.expira_em,
+               solicitado_em = EXCLUDED.solicitado_em, tentativas = 0`,
+            [cpf, hash, sal]
+        );
+
+        const envio = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                from: remetente,
+                to: [email],
+                subject: 'Código para trocar sua senha | Bellemi',
+                text: `Seu código para trocar a senha da Bellemi é ${codigo}. Ele expira em 10 minutos. Se você não pediu essa troca, ignore este e-mail.`,
+                html: `<p>Seu código para trocar a senha da Bellemi é:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${codigo}</p><p>Ele expira em 10 minutos. Se você não pediu essa troca, ignore este e-mail.</p>`
+            })
+        });
+        if (!envio.ok) {
+            await pool.query('DELETE FROM recuperacao_senha WHERE cpf_pessoa = $1 AND codigo_hash = $2', [cpf, hash]);
+            console.error('Falha ao enviar e-mail de recuperação:', envio.status);
+            return res.status(502).json({ erro: 'Não foi possível enviar o e-mail agora. Tente novamente.' });
+        }
+        return res.json({ mensagem: respostaRecuperacao });
+    } catch (erro) {
+        console.error('Erro ao solicitar troca de senha:', erro.message);
+        return res.status(500).json({ erro: 'Não foi possível solicitar a troca de senha.' });
+    }
+}
+
+async function redefinirSenha(req, res) {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const codigo = typeof req.body?.codigo === 'string' ? req.body.codigo.trim() : '';
+    const senha = typeof req.body?.senha === 'string' ? req.body.senha : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(codigo)) {
+        return res.status(400).json({ erro: 'Confira o e-mail e o código de 6 números.' });
+    }
+    if (senha.length < 8 || senha.length > 20) {
+        return res.status(400).json({ erro: 'A nova senha deve ter entre 8 e 20 caracteres.' });
+    }
+
+    let conexao;
+    try {
+        conexao = await pool.connect();
+        await conexao.query('BEGIN');
+        const { rows } = await conexao.query(
+            `SELECT r.cpf_pessoa AS cpf, r.codigo_hash, r.sal, r.expira_em, r.tentativas
+             FROM recuperacao_senha r JOIN PESSOA p ON p.cpf_pessoa = r.cpf_pessoa
+             WHERE LOWER(p.email) = $1 FOR UPDATE OF r`, [email]
+        );
+        if (!rows.length || rows[0].expira_em <= new Date() || rows[0].tentativas >= 5) {
+            await conexao.query('ROLLBACK');
+            return res.status(400).json({ erro: 'Código inválido ou expirado. Solicite outro código.' });
+        }
+
+        const registro = rows[0];
+        const informado = createHash('sha256').update(`${registro.sal}:${codigo}`).digest();
+        const esperado = Buffer.from(registro.codigo_hash, 'hex');
+        if (informado.length !== esperado.length || !timingSafeEqual(informado, esperado)) {
+            await conexao.query(
+                `UPDATE recuperacao_senha SET tentativas = tentativas + 1 WHERE cpf_pessoa = $1`, [registro.cpf]
+            );
+            await conexao.query('COMMIT');
+            return res.status(400).json({ erro: 'Código inválido ou expirado. Confira o código ou solicite outro.' });
+        }
+
+        await conexao.query(
+            'UPDATE PESSOA SET senha = $2, senha_temporaria = FALSE WHERE cpf_pessoa = $1',
+            [registro.cpf, senha]
+        );
+        await conexao.query('DELETE FROM recuperacao_senha WHERE cpf_pessoa = $1', [registro.cpf]);
+        await conexao.query('COMMIT');
+        return res.json({ mensagem: 'Senha trocada com sucesso. Você já pode entrar.' });
+    } catch (erro) {
+        await conexao.query('ROLLBACK').catch(() => {});
+        console.error('Erro ao redefinir senha:', erro.message);
+        return res.status(500).json({ erro: 'Não foi possível trocar a senha.' });
+    } finally {
+        if (conexao) conexao.release();
+    }
+}
+
+async function trocarSenhaInicial(req, res) {
+    const senha = typeof req.body?.senha === 'string' ? req.body.senha : '';
+    if (senha.length < 8 || senha.length > 20) {
+        return res.status(400).json({ erro: 'A nova senha deve ter entre 8 e 20 caracteres.' });
+    }
+    if (!req.usuario?.trocaSenhaObrigatoria) {
+        return res.status(409).json({ erro: 'Esta conta não precisa trocar a senha inicial.' });
+    }
+
+    try {
+        const resultado = await pool.query(
+            `UPDATE PESSOA SET senha = $2, senha_temporaria = FALSE
+             WHERE cpf_pessoa = $1 AND senha_temporaria = TRUE AND senha <> $2`,
+            [req.usuario.id, senha]
+        );
+        if (!resultado.rowCount) {
+            return res.status(409).json({ erro: 'Use uma senha diferente da inicial. Se já alterou a senha em outro acesso, entre novamente.' });
+        }
+        req.usuario.trocaSenhaObrigatoria = false;
+        return res.json({ mensagem: 'Senha alterada com sucesso.', usuario: req.usuario });
+    } catch (erro) {
+        console.error('Erro ao trocar senha inicial:', erro);
+        return res.status(500).json({ erro: 'Não foi possível alterar a senha.' });
     }
 }
 
@@ -311,8 +454,27 @@ function exigirCliente(req, res, next) {
           return res.status(403).json({ erro: 'Apenas clientes podem consultar seus pedidos.' });
       }
 
+      if (sessao.usuario.trocaSenhaObrigatoria) {
+          return res.status(403).json({ codigo: 'TROCA_SENHA_OBRIGATORIA', erro: 'Troque sua senha antes de continuar.' });
+      }
+
       req.usuario = sessao.usuario;
       next();
+}
+
+function exigirTrocaSenha(req, res, next) {
+    const token = obterTokenSessao(req);
+    const sessao = token && sessoes.get(token);
+    if (!sessao || sessao.expiraEm <= Date.now()) {
+        if (token) sessoes.delete(token);
+        limparCookieSessao(res);
+        return res.status(401).json({ erro: 'Sua sessão expirou. Entre novamente.' });
+    }
+    if (!sessao.usuario.trocaSenhaObrigatoria) {
+        return res.status(409).json({ erro: 'Esta conta não precisa trocar a senha inicial.' });
+    }
+    req.usuario = sessao.usuario;
+    return next();
 }
 
 function exigirAdmin(req, res, next) {
@@ -342,12 +504,16 @@ function encerrarSessao(req, res) {
 
 module.exports = {
     login,
+    solicitarCodigoSenha,
+    redefinirSenha,
     selecionarPerfil,
     cadastrarCliente,
     consultarConta,
     atualizarConta,
+    trocarSenhaInicial,
     verificarSessao,
     exigirCliente,
+    exigirTrocaSenha,
     exigirAdmin,
     encerrarSessao
 };

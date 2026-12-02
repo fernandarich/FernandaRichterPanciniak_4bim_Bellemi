@@ -20,6 +20,9 @@
       <section class="painel" aria-labelledby="tituloResumo">
         <h2 id="tituloResumo">Seu pedido</h2>
         <ul id="itensPedido" class="itens-pedido"></ul>
+        <div class="linha-resumo"><span>Produtos</span><strong id="subtotalProdutos">R$ 0,00</strong></div>
+        <div class="linha-resumo linha-desconto" id="linhaDesconto" hidden><span>Desconto do cupom</span><strong id="valorDesconto">− R$ 0,00</strong></div>
+        <div class="linha-resumo"><span>Frete</span><strong id="valorFrete">R$ 0,00</strong></div>
         <div class="total"><span>Total</span><strong id="totalPedido">R$ 0,00</strong></div>
       </section>
 
@@ -30,6 +33,15 @@
             <option value="">Carregando estados...</option>
           </select>
         </label>
+        <div class="campo-cupom">
+          <label for="codigoCupom">Tem um cupom?</label>
+          <div class="campo-cupom-acoes">
+            <input id="codigoCupom" name="codigoCupom" type="text" maxlength="40" autocomplete="off" placeholder="Digite seu código">
+            <button id="aplicarCupom" class="botao" type="button">Aplicar</button>
+            <button id="removerCupom" class="botao suave" type="button" hidden>Remover</button>
+          </div>
+          <p id="mensagemCupom" class="mensagem-cupom" role="status" aria-live="polite"></p>
+        </div>
         <button id="tentarCarregarFretes" class="botao" type="button" hidden>Tentar carregar estados novamente</button>
         <fieldset id="campoFormasPagamento" disabled>
           <legend>Forma de pagamento</legend>
