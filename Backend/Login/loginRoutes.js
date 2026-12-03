@@ -1,7 +1,6 @@
 const express = require('express');
 const {
     login,
-    solicitarCodigoSenha,
     redefinirSenha,
     selecionarPerfil,
     cadastrarCliente,
@@ -17,7 +16,6 @@ const {
 const router = express.Router();
 
 router.post('/login', login);
-router.post('/senha/solicitar-codigo', solicitarCodigoSenha);
 router.post('/senha/redefinir', redefinirSenha);
 router.post('/trocar-senha-inicial', exigirTrocaSenha, trocarSenhaInicial);
 router.post('/selecionar-perfil', selecionarPerfil);

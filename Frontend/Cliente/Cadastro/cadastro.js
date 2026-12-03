@@ -30,7 +30,8 @@
           email: form.elements.email.value,
           telefone: form.elements.telefone.value,
           renda: form.elements.renda.value,
-          senha: form.elements.senha.value
+          senha: form.elements.senha.value,
+          respostaSeguranca: form.elements.respostaSeguranca.value
         })
       });
       const dados = await resposta.json();

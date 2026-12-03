@@ -34,16 +34,11 @@
           <button class="botao" type="submit">Entrar</button>
         </form>
         <section id="recuperacaoSenha" class="recuperacao-senha" hidden>
-          <h2>Recuperar senha</h2>
-          <p>Vamos enviar um código de confirmação para o e-mail da sua conta.</p>
-          <form id="formSolicitarCodigo">
+          <form id="formRedefinirSenha">
             <label for="emailRecuperacao">E-mail da conta</label>
             <input id="emailRecuperacao" name="email" type="email" autocomplete="email" required maxlength="250">
-            <button class="botao" type="submit">Enviar código</button>
-          </form>
-          <form id="formRedefinirSenha" hidden>
-            <label for="codigoRecuperacao">Código recebido por e-mail</label>
-            <input id="codigoRecuperacao" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+            <label for="respostaRecuperacao">Qual era o nome do seu primeiro animal de estimação?</label>
+            <input id="respostaRecuperacao" name="resposta" autocomplete="off" required maxlength="100">
             <label for="senhaRecuperacao">Nova senha</label>
             <input id="senhaRecuperacao" name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="20" required>
             <label for="confirmarSenhaRecuperacao">Confirme a nova senha</label>
@@ -70,7 +65,7 @@
       </div>
     </section>
   </main>
-  <script src="login.js"></script>
+  <script src="login.js?v=pergunta-seguranca"></script>
   <script src="../cookies.js" defer></script>
 </body>
 </html>

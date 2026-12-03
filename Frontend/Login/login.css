@@ -6,7 +6,8 @@ body {
     radial-gradient(circle at 18% 78%, rgba(242, 177, 199, .72) 0, rgba(242, 177, 199, .42) 10%, transparent 32%),
     radial-gradient(circle at 82% 84%, rgba(168, 210, 174, .72) 0, rgba(168, 210, 174, .42) 10%, transparent 34%),
     linear-gradient(145deg, #fdf7f8 0%, #f7f2ec 48%, #edf3e9 100%);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 [hidden] {

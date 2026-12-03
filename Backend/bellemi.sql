@@ -4,7 +4,11 @@ CREATE TABLE PESSOA(
 	email VARCHAR(250) NOT NULL UNIQUE,
 	senha VARCHAR(20) NOT NULL,
 	senha_temporaria BOOLEAN NOT NULL DEFAULT FALSE,
-	telefone VARCHAR(20)
+	telefone VARCHAR(20),
+	resposta_seguranca_hash CHAR(64),
+	resposta_seguranca_sal CHAR(32),
+	tentativas_recuperacao SMALLINT NOT NULL DEFAULT 0,
+	bloqueio_recuperacao TIMESTAMPTZ
 );
 
 --DROP TABLE PESSOA;

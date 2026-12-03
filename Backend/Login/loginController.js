@@ -1,5 +1,5 @@
 const pool = require('../db');
-const { randomBytes, randomInt, createHash, timingSafeEqual } = require('crypto');
+const { randomBytes, createHash, scryptSync, timingSafeEqual } = require('crypto');
 
 const DURACAO_SESSAO_MS = 8 * 60 * 60 * 1000;
 const COOKIE_SESSAO = 'bellemi_sessao';
@@ -108,74 +108,20 @@ async function login(req, res) {
     }
 }
 
-const respostaRecuperacao = 'Se o e-mail estiver cadastrado, você receberá um código para trocar a senha.';
+function normalizarRespostaSeguranca(resposta) {
+    return resposta.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
 
-async function solicitarCodigoSenha(req, res) {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 250) {
-        return res.status(400).json({ erro: 'Informe um e-mail válido.' });
-    }
-
-    const apiKey = process.env.RESEND_API_KEY;
-    const remetente = process.env.RESEND_FROM_EMAIL || 'Bellemi <onboarding@resend.dev>';
-    if (!apiKey) {
-        return res.status(503).json({ erro: 'O envio de e-mail ainda não está configurado no servidor.' });
-    }
-
-    try {
-        const { rows } = await pool.query(
-            'SELECT cpf_pessoa AS cpf FROM PESSOA WHERE LOWER(email) = $1', [email]
-        );
-        if (!rows.length) return res.json({ mensagem: respostaRecuperacao });
-
-        const cpf = rows[0].cpf;
-        const limite = await pool.query(
-            `SELECT 1 FROM recuperacao_senha
-             WHERE cpf_pessoa = $1 AND solicitado_em > NOW() - INTERVAL '60 seconds'`, [cpf]
-        );
-        if (limite.rowCount) return res.json({ mensagem: respostaRecuperacao });
-
-        const codigo = String(randomInt(0, 1000000)).padStart(6, '0');
-        const sal = randomBytes(16).toString('hex');
-        const hash = createHash('sha256').update(`${sal}:${codigo}`).digest('hex');
-        await pool.query(
-            `INSERT INTO recuperacao_senha (cpf_pessoa, codigo_hash, sal, expira_em, solicitado_em, tentativas)
-             VALUES ($1, $2, $3, NOW() + INTERVAL '10 minutes', NOW(), 0)
-             ON CONFLICT (cpf_pessoa) DO UPDATE SET codigo_hash = EXCLUDED.codigo_hash,
-               sal = EXCLUDED.sal, expira_em = EXCLUDED.expira_em,
-               solicitado_em = EXCLUDED.solicitado_em, tentativas = 0`,
-            [cpf, hash, sal]
-        );
-
-        const envio = await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                from: remetente,
-                to: [email],
-                subject: 'Código para trocar sua senha | Bellemi',
-                text: `Seu código para trocar a senha da Bellemi é ${codigo}. Ele expira em 10 minutos. Se você não pediu essa troca, ignore este e-mail.`,
-                html: `<p>Seu código para trocar a senha da Bellemi é:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${codigo}</p><p>Ele expira em 10 minutos. Se você não pediu essa troca, ignore este e-mail.</p>`
-            })
-        });
-        if (!envio.ok) {
-            await pool.query('DELETE FROM recuperacao_senha WHERE cpf_pessoa = $1 AND codigo_hash = $2', [cpf, hash]);
-            console.error('Falha ao enviar e-mail de recuperação:', envio.status);
-            return res.status(502).json({ erro: 'Não foi possível enviar o e-mail agora. Tente novamente.' });
-        }
-        return res.json({ mensagem: respostaRecuperacao });
-    } catch (erro) {
-        console.error('Erro ao solicitar troca de senha:', erro.message);
-        return res.status(500).json({ erro: 'Não foi possível solicitar a troca de senha.' });
-    }
+function criarHashResposta(resposta, sal = randomBytes(16).toString('hex')) {
+    return { sal, hash: scryptSync(normalizarRespostaSeguranca(resposta), sal, 32).toString('hex') };
 }
 
 async function redefinirSenha(req, res) {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    const codigo = typeof req.body?.codigo === 'string' ? req.body.codigo.trim() : '';
+    const resposta = typeof req.body?.resposta === 'string' ? req.body.resposta : '';
     const senha = typeof req.body?.senha === 'string' ? req.body.senha : '';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(codigo)) {
-        return res.status(400).json({ erro: 'Confira o e-mail e o código de 6 números.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 250 || resposta.trim().length < 1 || resposta.length > 100) {
+        return res.status(400).json({ erro: 'Informe um e-mail e a resposta de segurança.' });
     }
     if (senha.length < 8 || senha.length > 20) {
         return res.status(400).json({ erro: 'A nova senha deve ter entre 8 e 20 caracteres.' });
@@ -186,35 +132,37 @@ async function redefinirSenha(req, res) {
         conexao = await pool.connect();
         await conexao.query('BEGIN');
         const { rows } = await conexao.query(
-            `SELECT r.cpf_pessoa AS cpf, r.codigo_hash, r.sal, r.expira_em, r.tentativas
-             FROM recuperacao_senha r JOIN PESSOA p ON p.cpf_pessoa = r.cpf_pessoa
-             WHERE LOWER(p.email) = $1 FOR UPDATE OF r`, [email]
+            `SELECT cpf_pessoa AS cpf, resposta_seguranca_hash, resposta_seguranca_sal,
+                    tentativas_recuperacao, bloqueio_recuperacao
+             FROM PESSOA WHERE LOWER(email) = $1 FOR UPDATE`, [email]
         );
-        if (!rows.length || rows[0].expira_em <= new Date() || rows[0].tentativas >= 5) {
+        if (!rows.length || !rows[0].resposta_seguranca_hash ||
+            (rows[0].bloqueio_recuperacao && rows[0].bloqueio_recuperacao > new Date())) {
             await conexao.query('ROLLBACK');
-            return res.status(400).json({ erro: 'Código inválido ou expirado. Solicite outro código.' });
+            return res.status(400).json({ erro: 'E-mail ou resposta incorretos. Confira os dados e tente novamente.' });
         }
 
         const registro = rows[0];
-        const informado = createHash('sha256').update(`${registro.sal}:${codigo}`).digest();
-        const esperado = Buffer.from(registro.codigo_hash, 'hex');
+        const informado = Buffer.from(criarHashResposta(resposta, registro.resposta_seguranca_sal).hash, 'hex');
+        const esperado = Buffer.from(registro.resposta_seguranca_hash, 'hex');
         if (informado.length !== esperado.length || !timingSafeEqual(informado, esperado)) {
             await conexao.query(
-                `UPDATE recuperacao_senha SET tentativas = tentativas + 1 WHERE cpf_pessoa = $1`, [registro.cpf]
+                `UPDATE PESSOA SET tentativas_recuperacao = tentativas_recuperacao + 1,
+                 bloqueio_recuperacao = CASE WHEN tentativas_recuperacao + 1 >= 5 THEN NOW() + INTERVAL '15 minutes' ELSE bloqueio_recuperacao END
+                 WHERE cpf_pessoa = $1`, [registro.cpf]
             );
             await conexao.query('COMMIT');
-            return res.status(400).json({ erro: 'Código inválido ou expirado. Confira o código ou solicite outro.' });
+            return res.status(400).json({ erro: 'E-mail ou resposta incorretos. Confira os dados e tente novamente.' });
         }
 
         await conexao.query(
-            'UPDATE PESSOA SET senha = $2, senha_temporaria = FALSE WHERE cpf_pessoa = $1',
+            'UPDATE PESSOA SET senha = $2, senha_temporaria = FALSE, tentativas_recuperacao = 0, bloqueio_recuperacao = NULL WHERE cpf_pessoa = $1',
             [registro.cpf, senha]
         );
-        await conexao.query('DELETE FROM recuperacao_senha WHERE cpf_pessoa = $1', [registro.cpf]);
         await conexao.query('COMMIT');
         return res.json({ mensagem: 'Senha trocada com sucesso. Você já pode entrar.' });
     } catch (erro) {
-        await conexao.query('ROLLBACK').catch(() => {});
+        if (conexao) await conexao.query('ROLLBACK').catch(() => {});
         console.error('Erro ao redefinir senha:', erro.message);
         return res.status(500).json({ erro: 'Não foi possível trocar a senha.' });
     } finally {
@@ -254,6 +202,7 @@ async function cadastrarCliente(req, res) {
     const cpf = typeof body.cpf === 'string' ? body.cpf.replace(/\D/g, '') : '';
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const senha = typeof body.senha === 'string' ? body.senha : '';
+    const respostaSeguranca = typeof body.respostaSeguranca === 'string' ? body.respostaSeguranca.trim() : '';
     const telefone = typeof body.telefone === 'string' ? body.telefone.trim() : '';
     const renda = Number(body.renda);
 
@@ -261,7 +210,7 @@ async function cadastrarCliente(req, res) {
         !nome || nome.length > 100 ||
         !/^\d{11}$/.test(cpf) ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 250 ||
-        !senha || senha.length > 20 ||
+        !senha || senha.length > 20 || !respostaSeguranca || respostaSeguranca.length > 100 ||
         telefone.length > 20 ||
         !Number.isInteger(renda) || renda < 0 || renda > 2147483647
     ) {
@@ -272,10 +221,11 @@ async function cadastrarCliente(req, res) {
     try {
         client = await pool.connect();
         await client.query('BEGIN');
+        const respostaHash = criarHashResposta(respostaSeguranca);
         await client.query(
-            `INSERT INTO PESSOA (cpf_pessoa, nome_pessoa, email, senha, telefone)
-             VALUES ($1, $2, $3, $4, $5)`,
-            [cpf, nome, email, senha, telefone || null]
+            `INSERT INTO PESSOA (cpf_pessoa, nome_pessoa, email, senha, telefone, resposta_seguranca_hash, resposta_seguranca_sal)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [cpf, nome, email, senha, telefone || null, respostaHash.hash, respostaHash.sal]
         );
         await client.query(
             'INSERT INTO CLIENTE (cpf_pessoa, renda_cliente) VALUES ($1, $2)',
@@ -311,7 +261,8 @@ async function consultarConta(req, res) {
                 cpf_pessoa AS cpf,
                 nome_pessoa AS nome,
                 email,
-                telefone
+                telefone,
+                (resposta_seguranca_hash IS NOT NULL) AS tem_resposta_seguranca
              FROM PESSOA
              WHERE cpf_pessoa = $1`,
             [req.usuario.id]
@@ -340,12 +291,14 @@ async function atualizarConta(req, res) {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const telefone = typeof body.telefone === 'string' ? body.telefone.trim() : '';
     const senhaAtual = typeof body.senhaAtual === 'string' ? body.senhaAtual : '';
+    const respostaSeguranca = typeof body.respostaSeguranca === 'string' ? body.respostaSeguranca.trim() : '';
 
     if (
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
         email.length > 250 ||
         typeof body.telefone !== 'string' ||
         telefone.length > 20 ||
+        respostaSeguranca.length > 100 ||
         !senhaAtual
     ) {
         return res.status(400).json({ erro: 'Confira o e-mail, o telefone e a senha atual.' });
@@ -369,12 +322,15 @@ async function atualizarConta(req, res) {
             throw erroConta(401, 'SENHA_INCORRETA', 'A senha atual está incorreta.');
         }
 
+        const respostaHash = respostaSeguranca ? criarHashResposta(respostaSeguranca) : null;
         const { rows } = await client.query(
             `UPDATE PESSOA
-             SET email = $2, telefone = $3
+             SET email = $2, telefone = $3,
+                 resposta_seguranca_hash = COALESCE($4, resposta_seguranca_hash),
+                 resposta_seguranca_sal = COALESCE($5, resposta_seguranca_sal)
              WHERE cpf_pessoa = $1
              RETURNING cpf_pessoa AS cpf, nome_pessoa AS nome, email, telefone`,
-            [req.usuario.id, email, telefone || null]
+            [req.usuario.id, email, telefone || null, respostaHash?.hash || null, respostaHash?.sal || null]
         );
 
         await client.query('COMMIT');
@@ -504,7 +460,6 @@ function encerrarSessao(req, res) {
 
 module.exports = {
     login,
-    solicitarCodigoSenha,
     redefinirSenha,
     selecionarPerfil,
     cadastrarCliente,

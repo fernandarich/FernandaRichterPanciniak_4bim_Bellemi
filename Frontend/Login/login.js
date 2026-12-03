@@ -6,7 +6,6 @@
   const botao = form.querySelector('button[type="submit"]');
   const escolhaPerfil = document.getElementById('escolhaPerfil');
   const recuperacao = document.getElementById('recuperacaoSenha');
-  const formSolicitarCodigo = document.getElementById('formSolicitarCodigo');
   const formRedefinirSenha = document.getElementById('formRedefinirSenha');
   const linkEsqueciSenha = document.getElementById('linkEsqueciSenha');
   const linkCadastro = document.getElementById('linkCadastro');
@@ -28,7 +27,7 @@
     recuperacao.hidden = false;
     linkCadastro.hidden = true;
     tituloLogin.textContent = 'Recuperar senha';
-    descricaoLogin.textContent = 'Confirme seu e-mail para criar uma nova senha.';
+    descricaoLogin.textContent = 'Responda à pergunta de segurança para criar uma nova senha.';
     mensagem.textContent = '';
     mensagem.classList.remove('erro');
     document.getElementById('emailRecuperacao').value = form.elements.email.value;
@@ -44,33 +43,6 @@
     descricaoLogin.textContent = descricaoOriginal;
     mensagem.textContent = '';
     mensagem.classList.remove('erro');
-  });
-
-  formSolicitarCodigo.addEventListener('submit', async event => {
-    event.preventDefault();
-    const botaoCodigo = formSolicitarCodigo.querySelector('button[type="submit"]');
-    botaoCodigo.disabled = true;
-    mensagem.textContent = '';
-    mensagem.classList.remove('erro');
-    try {
-      const resposta = await fetch(`${API_URL}/api/senha/solicitar-codigo`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: formSolicitarCodigo.elements.email.value })
-      });
-      const dados = await resposta.json();
-      if (!resposta.ok) throw new Error(dados.erro || 'Não foi possível enviar o código.');
-      mensagem.textContent = dados.mensagem;
-      formRedefinirSenha.hidden = false;
-      document.getElementById('codigoRecuperacao').focus();
-    } catch (erro) {
-      mensagem.textContent = erro.message === 'Failed to fetch'
-        ? 'Não foi possível conectar ao servidor. Tente novamente.'
-        : erro.message;
-      mensagem.classList.add('erro');
-    } finally {
-      botaoCodigo.disabled = false;
-    }
   });
 
   formRedefinirSenha.addEventListener('submit', async event => {
@@ -90,14 +62,14 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: formSolicitarCodigo.elements.email.value,
-          codigo: formRedefinirSenha.elements.codigo.value,
+          email: formRedefinirSenha.elements.email.value,
+          resposta: formRedefinirSenha.elements.resposta.value,
           senha
         })
       });
       const dados = await resposta.json();
       if (!resposta.ok) throw new Error(dados.erro || 'Não foi possível trocar a senha.');
-      const email = formSolicitarCodigo.elements.email.value;
+      const email = formRedefinirSenha.elements.email.value;
       document.getElementById('voltarLogin').click();
       form.elements.email.value = email;
       form.elements.senha.focus();
@@ -105,7 +77,9 @@
     } catch (erro) {
       mensagem.textContent = erro.message === 'Failed to fetch'
         ? 'Não foi possível conectar ao servidor. Tente novamente.'
-        : erro.message;
+        : /código de 6 números|código inválido ou expirado/i.test(erro.message)
+          ? 'O servidor ainda está na versão antiga. Reinicie o servidor Bellemi e atualize esta página.'
+          : erro.message;
       mensagem.classList.add('erro');
     } finally {
       botaoTrocar.disabled = false;

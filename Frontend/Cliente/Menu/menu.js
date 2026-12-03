@@ -59,7 +59,7 @@ if (btnConta) {
   const tituloFormulario = document.createElement('h3');
   tituloFormulario.textContent = 'Seus dados';
   const ajudaFormulario = document.createElement('p');
-  ajudaFormulario.textContent = 'Atualize seu e-mail ou telefone. Confirme com sua senha atual para salvar.';
+  ajudaFormulario.textContent = 'Atualize seus dados e a resposta de segurança. Confirme com sua senha atual para salvar.';
   introducaoFormulario.append(tituloFormulario, ajudaFormulario);
   const email = criarCampo('E-mail', 'email', 'email', {
     maxlength: '250',
@@ -69,6 +69,10 @@ if (btnConta) {
   const telefone = criarCampo('Telefone', 'tel', 'telefone', {
     maxlength: '20',
     autocomplete: 'tel'
+  });
+  const respostaSeguranca = criarCampo('Resposta: qual era o nome do seu primeiro animal de estimação?', 'text', 'respostaSeguranca', {
+    maxlength: '100',
+    autocomplete: 'off'
   });
   const senhaAtual = criarCampo('Senha atual para confirmar as alterações', 'password', 'senhaAtual', {
     autocomplete: 'current-password',
@@ -85,7 +89,7 @@ if (btnConta) {
   cancelarEdicao.className = 'botao suave';
   cancelarEdicao.textContent = 'Cancelar';
   botoesFormulario.append(salvarConta, cancelarEdicao);
-  formularioConta.append(introducaoFormulario, email.label, telefone.label, senhaAtual.label, botoesFormulario);
+  formularioConta.append(introducaoFormulario, email.label, telefone.label, respostaSeguranca.label, senhaAtual.label, botoesFormulario);
   formularioConta.hidden = true;
 
   const mensagemConta = document.createElement('p');
@@ -126,9 +130,11 @@ if (btnConta) {
     tituloConta.textContent = editar ? 'Editar informações' : 'Minha conta';
     mensagemConta.textContent = '';
     if (editar) {
+      respostaSeguranca.input.value = '';
       senhaAtual.input.value = '';
       senhaAtual.input.focus();
     } else {
+      respostaSeguranca.input.value = '';
       senhaAtual.input.value = '';
     }
   }
@@ -205,6 +211,7 @@ if (btnConta) {
         body: JSON.stringify({
           email: email.input.value,
           telefone: telefone.input.value,
+          respostaSeguranca: respostaSeguranca.input.value,
           senhaAtual: senhaAtual.input.value
         })
       });
@@ -217,6 +224,7 @@ if (btnConta) {
       if (!resposta.ok) throw new Error(dados.erro || `HTTP ${resposta.status}`);
 
       preencherDadosConta(dados);
+      respostaSeguranca.input.value = '';
       mostrarModoEdicao(false);
       mensagemConta.textContent = 'Informações atualizadas com sucesso.';
     } catch (erro) {
